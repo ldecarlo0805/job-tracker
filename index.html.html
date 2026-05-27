@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Job Tracker — Andrew's Key Jobs</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy:#1A3A5C; --navy-lt:#2A527E;
+    --high:#E63946; --high-bg:#FFF0F1; --high-bd:#FACDD0;
+    --med:#E07B39;  --med-bg:#FFF8F2;  --med-bd:#FAD9BE;
+    --low:#2A9D8F;  --low-bg:#F0FAF9;  --low-bd:#B8E8E4;
+    --hold:#888;    --hold-bg:#F6F6F7; --hold-bd:#DDD;
+    --white:#FFFFFF; --bg:#EEF3F8; --border:#D3DCE8; --text:#1E2A38; --muted:#697A8D;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'DM Sans',sans-serif; background:var(--bg); color:var(--text); min-height:100vh; padding:24px; }
+
+  /* HEADER */
+  .header { display:flex; align-items:flex-start; justify-content:space-between; margin-bottom:20px; gap:16px; flex-wrap:wrap; }
+  .header-left h1 { font-size:22px; font-weight:700; color:var(--navy); letter-spacing:-0.4px; }
+  .header-left p { font-size:13px; color:var(--muted); margin-top:3px; }
+  .header-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+
+  /* BUTTONS */
+  .btn { font-family:inherit; font-size:13px; font-weight:600; padding:8px 16px; border-radius:8px; border:none; cursor:pointer; display:inline-flex; align-items:center; gap:6px; transition:filter .15s,transform .1s; }
+  .btn:hover { filter:brightness(.93); }
+  .btn:active { transform:scale(.97); }
+  .btn-primary { background:var(--navy); color:#fff; }
+  .btn-outline { background:var(--white); color:var(--navy); border:1.5px solid var(--border); }
+  .btn-danger  { background:#FEE2E2; color:#B91C1C; border:1.5px solid #FECACA; }
+  .btn-sm { font-size:11px; padding:4px 9px; border-radius:6px; }
+
+  /* SAVE INDICATOR */
+  .save-badge { font-size:12px; color:var(--muted); display:flex; align-items:center; gap:5px; opacity:0; transition:opacity .3s; }
+  .save-badge.show { opacity:1; }
+  .save-dot { width:7px; height:7px; border-radius:50%; background:#2A9D8F; }
+
+  /* STATS */
+  .stats { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; }
+  .stat { background:var(--white); border:1px solid var(--border); border-radius:10px; padding:10px 16px; min-width:90px; }
+  .stat-val { font-size:22px; font-weight:700; line-height:1; color:var(--navy); }
+  .stat-lbl { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin-top:3px; }
+  .stat.s-high .stat-val{color:var(--high);} .stat.s-med .stat-val{color:var(--med);}
+  .stat.s-low  .stat-val{color:var(--low);} .stat.s-hold .stat-val{color:var(--hold);}
+
+  /* TOOLBAR */
+  .toolbar { display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; align-items:center; }
+  .toolbar input[type=text] { font-family:inherit; font-size:13px; padding:8px 12px; border:1px solid var(--border); border-radius:8px; background:var(--white); color:var(--text); width:220px; outline:none; transition:border-color .15s; }
+  .toolbar input[type=text]:focus { border-color:var(--navy-lt); }
+  .toolbar select { font-family:inherit; font-size:13px; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:var(--white); color:var(--text); cursor:pointer; outline:none; }
+  .hint { font-size:12px; color:var(--muted); margin-left:auto; }
+
+  /* LEGEND */
+  .legend { display:flex; gap:14px; flex-wrap:wrap; margin-bottom:14px; font-size:12px; align-items:center; }
+  .legend-item { display:flex; align-items:center; gap:5px; color:var(--muted); }
+  .legend-dot { width:10px; height:10px; border-radius:50%; }
+  .ld-high{background:var(--high);} .ld-med{background:var(--med);} .ld-low{background:var(--low);} .ld-hold{background:var(--hold);}
+
+  /* TABLE */
+  .table-wrap { background:var(--white); border:1px solid var(--border); border-radius:14px; overflow:hidden; box-shadow:0 2px 12px rgba(26,58,92,.07); }
+  table { width:100%; border-collapse:collapse; table-layout:fixed; }
+  col.c-drag{width:30px;} col.c-num{width:38px;} col.c-client{width:108px;} col.c-role{width:220px;}
+  col.c-qty{width:56px;} col.c-state{width:70px;} col.c-work{width:130px;} col.c-pri{width:90px;}
+  col.c-stat{width:90px;} col.c-notes{width:165px;} col.c-cands{width:200px;} col.c-rec{width:85px;}
+  col.c-del{width:38px;}
+
+  thead th { background:var(--navy); color:#fff; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.6px; padding:12px 8px; text-align:left; white-space:nowrap; border-right:1px solid rgba(255,255,255,.1); user-select:none; cursor:pointer; }
+  thead th:hover { background:var(--navy-lt); }
+  thead th:first-child, thead th:last-child { cursor:default; }
+  thead th:first-child:hover, thead th:last-child:hover { background:var(--navy); }
+  thead th:last-child { border-right:none; }
+  thead th .sort-icon { opacity:.4; margin-left:4px; font-size:10px; }
+  thead th.sorted .sort-icon { opacity:1; }
+
+  tbody tr { border-bottom:1px solid var(--border); transition:filter .1s; }
+  tbody tr:last-child { border-bottom:none; }
+  tbody tr:hover { filter:brightness(.97); }
+  tbody tr.dragging { opacity:.4; cursor:grabbing; }
+  tbody tr.drag-over { box-shadow:inset 0 2px 0 var(--navy); }
+  tbody tr.hidden { display:none; }
+  tbody tr.new-flash { animation:flashIn .6s ease; }
+  @keyframes flashIn { from { background:#D1FAE5 !important; } }
+
+  td { padding:7px 8px; font-size:12.5px; vertical-align:top; line-height:1.45; border-right:1px solid rgba(0,0,0,.04); word-break:break-word; }
+  td:last-child { border-right:none; }
+
+  .drag-handle { color:#BCC8D8; font-size:14px; cursor:grab; text-align:center; padding:7px 4px; user-select:none; }
+  tr:hover .drag-handle { color:var(--navy); }
+
+  tr.p-high{background:var(--high-bg);} tr.p-med{background:var(--med-bg);}
+  tr.p-low{background:var(--low-bg);}  tr.p-hold{background:var(--hold-bg);}
+  tr.p-closed { background:#F0F0F0; }
+  tr.p-closed td { color:#999 !important; text-decoration:line-through; text-decoration-color:#bbb; }
+  tr.p-closed .cell-select, tr.p-closed .editable { color:#999 !important; text-decoration:none; }
+  tr.p-closed .drag-handle { opacity:.4; }
+
+  /* EDITABLE CELLS */
+  .editable { outline:none; display:block; min-height:1.2em; border-radius:4px; padding:1px 2px; margin:-1px -2px; transition:box-shadow .12s,background .12s; }
+  .editable:focus { background:rgba(255,255,255,.9); box-shadow:inset 0 0 0 2px var(--navy-lt); }
+  .editable:hover:not(:focus) { background:rgba(255,255,255,.5); }
+  .editable:empty::before { content:attr(data-placeholder); color:#BBC5D0; pointer-events:none; font-style:italic; }
+
+  /* SELECT CELLS */
+  .cell-select { font-family:inherit; font-size:12px; font-weight:600; border:1.5px solid transparent; background:transparent; cursor:pointer; outline:none; padding:3px 4px; border-radius:6px; width:100%; transition:border-color .12s,background .12s; }
+  .cell-select:hover { border-color:var(--border); background:rgba(255,255,255,.7); }
+  .cell-select:focus { border-color:var(--navy-lt); background:var(--white); }
+
+  /* DELETE BUTTON */
+  .del-btn { background:none; border:none; cursor:pointer; color:#CDD5DF; font-size:14px; padding:2px 5px; border-radius:4px; transition:color .15s,background .15s; line-height:1; }
+  .del-btn:hover { color:#E63946; background:#FEE2E2; }
+
+  /* ADD ROW FOOTER */
+  .add-row-tr td { border-top:2px dashed #E2EAF4; background:#FAFBFC !important; padding:8px 10px; filter:none !important; }
+  .add-row-btn { background:none; border:none; font-family:inherit; font-size:13px; color:var(--muted); cursor:pointer; display:flex; align-items:center; gap:6px; padding:2px 4px; border-radius:6px; transition:color .15s; }
+  .add-row-btn:hover { color:var(--navy); }
+
+  /* MODAL */
+  .modal-overlay { position:fixed; inset:0; background:rgba(15,25,40,.45); display:flex; align-items:center; justify-content:center; z-index:1000; padding:20px; backdrop-filter:blur(2px); }
+  .modal-overlay.hidden { display:none; }
+  .modal { background:var(--white); border-radius:16px; padding:28px; width:100%; max-width:580px; box-shadow:0 20px 60px rgba(0,0,0,.2); max-height:90vh; overflow-y:auto; }
+  .modal h2 { font-size:18px; font-weight:700; color:var(--navy); margin-bottom:20px; }
+  .form-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .form-field { display:flex; flex-direction:column; gap:5px; }
+  .form-field.full { grid-column:1/-1; }
+  .form-field label { font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.5px; color:var(--muted); }
+  .form-field input, .form-field select, .form-field textarea { font-family:inherit; font-size:13px; padding:9px 11px; border:1.5px solid var(--border); border-radius:8px; background:var(--white); color:var(--text); outline:none; transition:border-color .15s; resize:vertical; }
+  .form-field input:focus, .form-field select:focus, .form-field textarea:focus { border-color:var(--navy-lt); }
+  .modal-actions { display:flex; gap:10px; justify-content:flex-end; margin-top:22px; }
+
+  @media print {
+    body { padding:0; background:white; }
+    .toolbar, .header-actions, .hint, .drag-handle, col.c-drag, col.c-del,
+    td:first-child, td:last-child, .add-row-tr, .modal-overlay, .legend { display:none !important; }
+    .table-wrap { box-shadow:none; border:1px solid #ccc; }
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-left">
+    <h1>Andrew's Key Jobs — Sourcing Tracker</h1>
+    <p>Click any cell to edit &nbsp;·&nbsp; Drag rows to reorder &nbsp;·&nbsp; Changes save automatically</p>
+  </div>
+  <div class="header-actions">
+    <span class="save-badge" id="save-badge"><span class="save-dot"></span> Saved</span>
+    <button class="btn btn-primary" onclick="openAddModal()">＋ Add Role</button>
+    <button class="btn btn-outline" onclick="exportCSV()">↓ Export CSV</button>
+  </div>
+</div>
+
+<!-- STATS -->
+<div class="stats">
+  <div class="stat"><div class="stat-val" id="s-total">—</div><div class="stat-lbl">Total</div></div>
+  <div class="stat s-high"><div class="stat-val" id="s-high">—</div><div class="stat-lbl">High</div></div>
+  <div class="stat s-med"><div class="stat-val" id="s-med">—</div><div class="stat-lbl">Medium</div></div>
+  <div class="stat s-low"><div class="stat-val" id="s-low">—</div><div class="stat-lbl">Low</div></div>
+  <div class="stat s-hold"><div class="stat-val" id="s-hold">—</div><div class="stat-lbl">Hold/Closed</div></div>
+</div>
+
+<!-- LEGEND -->
+<div class="legend">
+  <span style="font-size:12px;font-weight:600;color:#697A8D;margin-right:2px;">Priority:</span>
+  <span class="legend-item"><span class="legend-dot ld-high"></span> High</span>
+  <span class="legend-item"><span class="legend-dot ld-med"></span> Medium</span>
+  <span class="legend-item"><span class="legend-dot ld-low"></span> Low</span>
+  <span class="legend-item"><span class="legend-dot ld-hold"></span> On Hold</span>
+  <span class="legend-item"><span class="legend-dot" style="background:#999"></span> Closed</span>
+</div>
+
+<!-- TOOLBAR -->
+<div class="toolbar">
+  <input type="text" id="search" placeholder="🔍  Search roles, clients, candidates…" oninput="applyFilters()">
+  <select id="f-priority" onchange="applyFilters()">
+    <option value="">All Priorities</option>
+    <option value="High">High</option>
+    <option value="Medium">Medium</option>
+    <option value="Low">Low</option>
+  </select>
+  <select id="f-status" onchange="applyFilters()">
+    <option value="">All Statuses</option>
+    <option value="Open">Open</option>
+    <option value="On Hold">On Hold</option>
+    <option value="Closed">Closed</option>
+  </select>
+  <select id="f-recruiter" onchange="applyFilters()">
+    <option value="">All Recruiters</option>
+  </select>
+  <span class="hint">⣿ Drag rows &nbsp;·&nbsp; Click any cell to edit</span>
+</div>
+
+<!-- TABLE -->
+<div class="table-wrap">
+  <table id="job-table">
+    <colgroup>
+      <col class="c-drag"><col class="c-num"><col class="c-client"><col class="c-role">
+      <col class="c-qty"><col class="c-state"><col class="c-work"><col class="c-pri">
+      <col class="c-stat"><col class="c-notes"><col class="c-cands"><col class="c-rec">
+      <col class="c-del">
+    </colgroup>
+    <thead>
+      <tr>
+        <th></th>
+        <th onclick="sortBy(0)" data-col="0">#<span class="sort-icon">↕</span></th>
+        <th onclick="sortBy(1)" data-col="1">Client<span class="sort-icon">↕</span></th>
+        <th onclick="sortBy(2)" data-col="2">Role / Description<span class="sort-icon">↕</span></th>
+        <th>Qty</th>
+        <th>State</th>
+        <th>Work Type</th>
+        <th onclick="sortBy(6)" data-col="6">Priority<span class="sort-icon">↕</span></th>
+        <th onclick="sortBy(7)" data-col="7">Status<span class="sort-icon">↕</span></th>
+        <th>Notes / Activity</th>
+        <th>Candidates</th>
+        <th onclick="sortBy(10)" data-col="10">Recruiter<span class="sort-icon">↕</span></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+</div>
+
+<!-- ADD ROLE MODAL -->
+<div class="modal-overlay hidden" id="modal">
+  <div class="modal">
+    <h2>Add New Role</h2>
+    <div class="form-grid">
+      <div class="form-field"><label>Job #</label><input type="text" id="f-num" placeholder="e.g. 39"></div>
+      <div class="form-field"><label>Client</label><input type="text" id="f-client" placeholder="Client name"></div>
+      <div class="form-field full"><label>Role / Description</label><input type="text" id="f-role" placeholder="Role title or description"></div>
+      <div class="form-field"><label>Qty Needed</label><input type="text" id="f-qty" placeholder="e.g. 2–3"></div>
+      <div class="form-field"><label>State(s)</label><input type="text" id="f-state" placeholder="e.g. CA, TX"></div>
+      <div class="form-field full"><label>Work Type</label><input type="text" id="f-work" placeholder="e.g. Remote / Perm"></div>
+      <div class="form-field">
+        <label>Priority</label>
+        <select id="f-pri">
+          <option value="">—</option>
+          <option value="High">High</option>
+          <option value="Medium" selected>Medium</option>
+          <option value="Low">Low</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label>Status</label>
+        <select id="f-stat">
+          <option value="Open" selected>Open</option>
+          <option value="On Hold">On Hold</option>
+          <option value="Closed">Closed</option>
+        </select>
+      </div>
+      <div class="form-field full"><label>Notes / Activity</label><textarea id="f-notes" rows="2" placeholder="Any notes or context…"></textarea></div>
+      <div class="form-field full"><label>Candidates</label><textarea id="f-cands" rows="2" placeholder="Candidate names and dates…"></textarea></div>
+      <div class="form-field"><label>Recruiter</label><input type="text" id="f-recruiter-input" placeholder="e.g. Lauren"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="submitNewRow()">Add Role</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── SEED DATA ───────────────────────────────────────────────────────────────
+const SEED = [[1,"GRSM","Labor & employment litigators \u2013 wage & hour exp. a plus","10\u201312","CA","Contract or Perm, Remote","High","Open","","Kathy Reif, Abbi Novotny 4/14 Jason Roberts 5/1\nAmelia Burroughs (5/4)","All"],[2,"GRSM","Auto injury / personal injury litigators (Lyft defense & general liability)","8\u201310","CA","Contract or Perm, Remote","High","Open","","Yinan Hancy Huang 4/21 Glen Smith 4/30, Daniel Arkof 5/14, Skylar Williams 5/15","All"],[3,"GRSM","Toxic tort / product liability attorneys","5-6","CA","","High","Open","","Yoel Hanohov 5/12","Chad"],[4,"GRSM","Real estate broker litigation attorneys","2\u20133","CA","Contract or Perm, Remote","Medium","Open","","Emily Stewart 5/6","All"],[5,"GRSM","General / commercial / employment litigators \u2013 employment is priority","2\u20133","AZ","Perm or Contract, Remote OK","High","Open","","Desiree Chery 5/15","Lauren"],[6,"GRSM","Civil litigators","1\u20132","DE","Contract or Perm, Remote","High","Open","","","Amanda"],[7,"GRSM","Civil litigators","1\u20132","SD","Contract or Perm, Remote","Medium","Open","","","Chad/Krista"],[8,"GRSM","Toxic tort / product liability attorneys","1\u20132","FL","Contract or Perm, Remote","Medium","Open","","","Lauren"],[9,"GRSM","Tech litigation experience","1","IL","Remote / Perm","High","Open","Chicago office","Tim Nitsch 4/14, Ellen Boyd 5/6, Dawson Gershuny 5/6","Lauren"],[11,"Capella Mortgage","Fractional GC with RE Financing (mortage loan) exp","","","Remote, 10-20 hours/wk","Medium","Open","","Tetyana Buescher 4/28","Lauren"],[13,"Laurel Employment Law","Plaintiff's L&E Attorneys","","","Perm/Remote","Medium","Open","","Tanya Smith 5/14","Lauren"],[15,"GRSM","Experience handling Fidelity Coverage Claims","1","IL","Perm/Remote","Medium","Open","","Nancy Cox 5/4","Chad"],[16,"GRSM","Labor & employment litigators","1","TX","Perm or Contract, Remote","High","Open","Houston office","Jason McKenney 4/7 Susan Cates, Cristabel Jimenez 05/6","Chad/Krista"],[17,"GRSM","General Litigation","1","Austin TX","Perm/Remote","Medium","Open","Austin Office","","Chad"],[18,"GRSM","Lemon law defense litigators \u2013 SoCal based is a big plus","2\u20133","CA","Contract, Remote","Medium","Open","Southern CA preferred","","Lauren"],[19,"Narain McClair","Lemon law paralegal","2-3","","Remote / Perm","Medium","Open","","","Lauren"],[20,"Narain McClair","Lemon Law Lit defending lemon law claims","2-3","","Remote / Perm","Medium","Open","","Koral Zazueta (Chad) 4/30","Lauren"],[21,"GRSM","General / commercial litigators","3\u20134","CA","Contract, Remote","Medium","Open","","Ryan Long 3/25, Yinan (nancy) Huang 4/21, Miriam Manning 5/4, Shiv Samtani 5//6","All"],[22,"General Legal","Commercial RE trans exp","2","","Remote / Perm","Low","On Hold","Must be lic in NY and/or CA","Andrea Holzer 4/13, Emily Stewart 5/6","Chad"],[23,"GRSM","General / personal injury litigators \u2013 NV based preferred","2\u20133","NV","Contract, NV preferred","Low","On Hold","","Tracee Duthie 5/14","Chad"],[24,"Shark Law","Criminal defense attorney \u2013 DUI matters","1","OH","Part-time, As Needed","Low","Open","Must be within 100mi of Cincinnati","Samantha Berkhofer","Lauren"],[25,"Andrew Sitto","Criminal defense attorney \u2013 hearings & motions","1","MI","Part-time, As Needed","Low","Open","Must be Michigan based","","Amanda"],[26,"Chris Kane","Paralegal \u2013 trust & estates","1","OR","Hybrid, Part-time 15\u201330 hrs/wk","Low","Open","Portland based, solo practitioner","","Lauren"],[28,"Godshall (Philadelphia)","Criminal defense attorney \u2013 hearings & motions","1","PA","Part-time, As Needed","Low","Open","Must be within 100mi of Philadelphia","","Amanda"],[29,"General Legal","Commercial contracts attorneys \u2013 continue interviewing strong candidates","2\u20133","CA","Open","Medium","Open","","Tim Zarsadias, Tracy Gilmore, Jennifer Cornwell,\nRyan Riegg 3/20\nPeter Szymanski 3/23\nMalcolm Friedberg 3/23\nLana Lawson 3/24\nMclean Sieverding 4/2","All"],[30,"GRSM","Labor & employment litigators \u2013 OR experience a plus","1\u20132","WA","Contract, Anywhere","Medium","Open","","","Chad/Krista"],[31,"Laurence Van Barta","Paralegal \u2013 family law","1","Any","Remote, Part-time Contract","Low","On Hold","2 candidates sent, no response. Do not prioritize.","",""],[0,"OpenAI","Public Sector Ks","","","Remote, 10-20 hours/wk","Medium","On Hold","","Angel Gerdzhigov 3/19, Christina McColly (teresa)","Lauren"],[32,"GRSM","General or Commercial Lit","","NM","Remote, Part-time Contract","Medium","Open","","Kate Jones 4/28","Chad"],[33,"GRSM","General, commercial, Personal Injury Lit","","OK","Remote, Part-time Contract","Medium","Open","","Rob Carlson","Lauren"],[34,"Alix","","","AZ, OK, SC, WV","Remote, Part-time Contract","Medium","Open","","AZ - Nathan Wente 4/14 Jason Charlton 5/1","Chad"],[35,"Apple Pie Capital","Commercial Finance","","","Remote, FT, Contract","Medium","On Hold","","Les Kramsky 4/21","Lauren"],[36,"Bouchey","family lawyer","","CO","","Medium","Open","","","Lauren"],[37,"General Legal","Real Estate","","","Remote, contract","Medium","Open","","Ken Mallernee 4/27","Lauren"],[38,"GRSM","Litigation","1","AR","Contract","Medium","Open","","Robert Dalby 5/12, Andrew Dixon 5/14","Chad"],[0,"General Legal","Venture Capital","","","","","","","Sahil Desai 5/8\nJessie Li 5/8","Lauren"],[0,"GRSM","Depos","","CA","","","","","Trish Gaudoin 5/14",""],[0,"Moghadam","","","","","","","","Josh Fox 5/13",""]];
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+const LS_KEY = 'jobtracker_v4';
+let rows = [], nextId = 2000, sortCol = null, sortDir = 1, saveTimer = null, dragSrc = null;
+
+// ─── STORAGE ─────────────────────────────────────────────────────────────────
+function load() {
+  try {
+    const s = localStorage.getItem(LS_KEY);
+    if (s) { const p = JSON.parse(s); rows = p.rows; nextId = p.nextId || 2000; return; }
+  } catch(e) {}
+  rows = SEED.map((r, i) => ({ id: i, data: [...r] }));
+  nextId = 2000;
+}
+function save() {
+  try { localStorage.setItem(LS_KEY, JSON.stringify({ rows, nextId })); } catch(e) {}
+  const b = document.getElementById('save-badge');
+  b.classList.add('show');
+  clearTimeout(b._t);
+  b._t = setTimeout(() => b.classList.remove('show'), 2200);
+}
+function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 600); }
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+function esc(s) {
+  if (!s && s !== 0) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+function priClass(p) {
+  return { High:'p-high', Medium:'p-med', Low:'p-low' }[(p||'').trim()] || 'p-hold';
+}
+function rowClass(pri, stat) {
+  if (stat === 'Closed')  return 'p-closed';
+  if (stat === 'On Hold') return 'p-hold';
+  return priClass(pri);
+}
+
+// ─── BUILD ROW ───────────────────────────────────────────────────────────────
+function buildRow(ro) {
+  const d   = ro.data;
+  const pri = (d[6]||'').trim();
+  const stat= (d[7]||'').trim();
+  const rc  = rowClass(pri, stat);
+  const priOpts  = ['','High','Medium','Low'].map(v =>
+    `<option value="${v}" ${pri===v?'selected':''}>${v||'—'}</option>`).join('');
+  const statOpts = ['Open','On Hold','Closed'].map(v =>
+    `<option value="${v}" ${stat===v?'selected':''}>${v}</option>`).join('');
+
+  return `<tr class="${rc}" draggable="true" data-id="${ro.id}">
+  <td class="drag-handle">⣿</td>
+  <td style="font-family:'DM Mono',monospace;font-size:11px;color:var(--muted);text-align:center">
+    <span class="editable" contenteditable="true" data-col="0" data-placeholder="#">${esc(d[0])}</span></td>
+  <td><span class="editable" contenteditable="true" data-col="1" data-placeholder="Client"
+    style="font-weight:600;color:var(--navy)">${esc(d[1])}</span></td>
+  <td><span class="editable" contenteditable="true" data-col="2" data-placeholder="Role description"
+    style="font-weight:500">${esc(d[2])}</span></td>
+  <td><span class="editable" contenteditable="true" data-col="3" data-placeholder="Qty"
+    style="font-size:12px;color:#666">${esc(d[3])}</span></td>
+  <td><span class="editable" contenteditable="true" data-col="4" data-placeholder="State"
+    style="font-size:12px;font-weight:500">${esc(d[4])}</span></td>
+  <td><span class="editable" contenteditable="true" data-col="5" data-placeholder="Work type"
+    style="font-size:12px;color:#555">${esc(d[5])}</span></td>
+  <td><select class="cell-select" data-col="6" onchange="onSelectChange(this)">${priOpts}</select></td>
+  <td><select class="cell-select" data-col="7" onchange="onSelectChange(this)">${statOpts}</select></td>
+  <td><span class="editable" contenteditable="true" data-col="8" data-placeholder="Add notes…"
+    style="font-size:11.5px;color:#5A6A7A;white-space:pre-wrap">${esc(d[8])}</span></td>
+  <td><span class="editable" contenteditable="true" data-col="9" data-placeholder="Candidate names…"
+    style="font-size:12px;color:#374151;white-space:pre-wrap">${esc(d[9])}</span></td>
+  <td><span class="editable" contenteditable="true" data-col="10" data-placeholder="Recruiter"
+    style="font-size:12px;font-weight:500;color:#444">${esc(d[10])}</span></td>
+  <td style="text-align:center;padding:5px 3px">
+    <button class="del-btn" onclick="deleteRow(${ro.id})" title="Delete row">✕</button></td>
+</tr>`;
+}
+
+// ─── RENDER ──────────────────────────────────────────────────────────────────
+function render() {
+  document.getElementById('tbody').innerHTML =
+    rows.map(buildRow).join('') +
+    `<tr class="add-row-tr"><td colspan="13">
+      <button class="add-row-btn" onclick="openAddModal()">＋ Add new role</button>
+    </td></tr>`;
+  applyFilters();
+  attachDrag();
+  attachEditable();
+  updateStats();
+  populateRecruiters();
+}
+
+// ─── INLINE EDITING ──────────────────────────────────────────────────────────
+function attachEditable() {
+  document.querySelectorAll('#tbody .editable').forEach(el => {
+    const col = +el.dataset.col;
+    el.addEventListener('blur', () => {
+      const tr = el.closest('tr'); if (!tr) return;
+      const ro = rows.find(r => r.id === +tr.dataset.id); if (!ro) return;
+      const val = el.textContent.trim();
+      if (String(ro.data[col]||'') === val) return;
+      ro.data[col] = val;
+      scheduleSave();
+    });
+    if (col !== 8 && col !== 9) {
+      el.addEventListener('keydown', e => { if (e.key==='Enter') { e.preventDefault(); el.blur(); } });
+    }
+    el.addEventListener('keydown', e => {
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const all = [...document.querySelectorAll('#tbody .editable')];
+        const next = all[all.indexOf(el) + (e.shiftKey ? -1 : 1)];
+        if (next) next.focus();
+      }
+    });
+  });
+}
+
+function onSelectChange(sel) {
+  const tr  = sel.closest('tr');
+  const ro  = rows.find(r => r.id === +tr.dataset.id); if (!ro) return;
+  const prevStat = (ro.data[7]||'').trim();
+  ro.data[+sel.dataset.col] = sel.value || '';
+  const pri  = (ro.data[6]||'').trim();
+  const stat = (ro.data[7]||'').trim();
+
+  // Moving to Closed → sink to bottom
+  if (stat === 'Closed' && prevStat !== 'Closed') {
+    const idx = rows.findIndex(r => r.id === ro.id);
+    const firstClosed = rows.findIndex(r => (r.data[7]||'').trim() === 'Closed' && r.id !== ro.id);
+    rows.splice(idx, 1);
+    firstClosed > -1 ? rows.splice(firstClosed, 0, ro) : rows.push(ro);
+    render(); save(); return;
+  }
+
+  // Otherwise just update row class in-place
+  tr.className = tr.className.replace(/p-high|p-med|p-low|p-hold|p-closed/g,'').trim();
+  tr.classList.add(rowClass(pri, stat));
+  updateStats();
+  scheduleSave();
+}
+
+// ─── DELETE ──────────────────────────────────────────────────────────────────
+function deleteRow(id) {
+  if (!confirm('Delete this row?')) return;
+  rows = rows.filter(r => r.id !== id);
+  render(); save();
+}
+
+// ─── ADD MODAL ───────────────────────────────────────────────────────────────
+function openAddModal() {
+  ['f-num','f-client','f-role','f-qty','f-state','f-work','f-notes','f-cands','f-recruiter-input']
+    .forEach(id => { document.getElementById(id).value = ''; });
+  document.getElementById('f-pri').value  = 'Medium';
+  document.getElementById('f-stat').value = 'Open';
+  document.getElementById('modal').classList.remove('hidden');
+  setTimeout(() => document.getElementById('f-client').focus(), 60);
+}
+function closeModal() { document.getElementById('modal').classList.add('hidden'); }
+document.getElementById('modal').addEventListener('click', e => { if (e.target===e.currentTarget) closeModal(); });
+document.addEventListener('keydown', e => { if (e.key==='Escape') closeModal(); });
+
+function submitNewRow() {
+  const g = id => document.getElementById(id).value.trim() || '';
+  const newData = [
+    g('f-num'), g('f-client'), g('f-role'), g('f-qty'), g('f-state'), g('f-work'),
+    document.getElementById('f-pri').value  || '',
+    document.getElementById('f-stat').value || 'Open',
+    g('f-notes'), g('f-cands'), g('f-recruiter-input')
+  ];
+  rows.push({ id: nextId++, data: newData });
+  closeModal(); render(); save();
+  const trs = document.querySelectorAll('#tbody tr:not(.add-row-tr)');
+  if (trs.length) {
+    const last = trs[trs.length-1];
+    last.classList.add('new-flash');
+    setTimeout(() => last.classList.remove('new-flash'), 800);
+    last.scrollIntoView({ behavior:'smooth', block:'nearest' });
+  }
+}
+
+// ─── FILTERS ─────────────────────────────────────────────────────────────────
+function applyFilters() {
+  const q  = document.getElementById('search').value.toLowerCase();
+  const fp = document.getElementById('f-priority').value;
+  const fs = document.getElementById('f-status').value;
+  const fr = document.getElementById('f-recruiter').value;
+  document.querySelectorAll('#tbody tr:not(.add-row-tr)').forEach(tr => {
+    const ro = rows.find(r => r.id === +tr.dataset.id); if (!ro) return;
+    const d  = ro.data;
+    const pass = (!q  || d.join(' ').toLowerCase().includes(q)) &&
+                 (!fp || (d[6]||'').trim() === fp) &&
+                 (!fs || (d[7]||'').trim() === fs) &&
+                 (!fr || (d[10]||'').trim().includes(fr));
+    tr.classList.toggle('hidden', !pass);
+  });
+  updateStats();
+}
+
+function updateStats() {
+  const vis = [...document.querySelectorAll('#tbody tr:not(.hidden):not(.add-row-tr)')];
+  const ds  = vis.map(tr => rows.find(r => r.id === +tr.dataset.id)?.data).filter(Boolean);
+  document.getElementById('s-total').textContent = ds.length;
+  document.getElementById('s-high').textContent  = ds.filter(d => (d[6]||'').trim()==='High').length;
+  document.getElementById('s-med').textContent   = ds.filter(d => (d[6]||'').trim()==='Medium').length;
+  document.getElementById('s-low').textContent   = ds.filter(d => (d[6]||'').trim()==='Low').length;
+  document.getElementById('s-hold').textContent  = ds.filter(d => ['On Hold','Closed'].includes((d[7]||'').trim())).length;
+}
+
+function populateRecruiters() {
+  const sel = document.getElementById('f-recruiter');
+  const cur = sel.value;
+  const recs = [...new Set(rows.map(r => (r.data[10]||'').trim()).filter(Boolean))].sort();
+  sel.innerHTML = '<option value="">All Recruiters</option>' +
+    recs.map(r => `<option value="${esc(r)}" ${cur===r?'selected':''}>${esc(r)}</option>`).join('');
+}
+
+// ─── SORT ────────────────────────────────────────────────────────────────────
+function sortBy(col) {
+  if (sortCol===col) sortDir*=-1; else { sortCol=col; sortDir=1; }
+  const po = { High:0, Medium:1, Low:2 };
+  rows.sort((a,b) => {
+    const av=a.data[col], bv=b.data[col];
+    if (!av&&!bv) return 0; if (!av) return 1; if (!bv) return -1;
+    if (col===6) return ((po[av]??3)-(po[bv]??3))*sortDir;
+    return String(av).localeCompare(String(bv))*sortDir;
+  });
+  document.querySelectorAll('thead th').forEach(th => {
+    th.classList.remove('sorted');
+    const si = th.querySelector('.sort-icon'); if (si) si.textContent='↕';
+  });
+  const th = document.querySelector(`thead th[data-col="${col}"]`);
+  if (th) { th.classList.add('sorted'); const si=th.querySelector('.sort-icon'); if(si) si.textContent=sortDir>0?'↑':'↓'; }
+  render();
+}
+
+// ─── DRAG & DROP ─────────────────────────────────────────────────────────────
+function attachDrag() {
+  document.querySelectorAll('#tbody tr:not(.add-row-tr)').forEach(tr => {
+    tr.addEventListener('dragstart', e => { dragSrc=tr; tr.classList.add('dragging'); e.dataTransfer.effectAllowed='move'; });
+    tr.addEventListener('dragend',   () => { if(dragSrc) dragSrc.classList.remove('dragging'); document.querySelectorAll('#tbody tr').forEach(r=>r.classList.remove('drag-over')); });
+    tr.addEventListener('dragover',  e => { e.preventDefault(); document.querySelectorAll('#tbody tr').forEach(r=>r.classList.remove('drag-over')); tr.classList.add('drag-over'); });
+    tr.addEventListener('drop', e => {
+      e.preventDefault();
+      if (dragSrc && dragSrc!==tr) {
+        const si=rows.findIndex(r=>r.id===+dragSrc.dataset.id);
+        const ti=rows.findIndex(r=>r.id===+tr.dataset.id);
+        if (si>-1&&ti>-1) { const [m]=rows.splice(si,1); rows.splice(ti,0,m); }
+        render(); save();
+      }
+      tr.classList.remove('drag-over');
+    });
+  });
+}
+
+// ─── EXPORT CSV ──────────────────────────────────────────────────────────────
+function exportCSV() {
+  const hdrs = ['#','Client','Role/Description','Qty','State','WorkType','Priority','Status','Notes','Candidates','Recruiter'];
+  const body = rows.map(ro => ro.data.map(v => {
+    const s = String(v||'').replace(/\n/g,' ');
+    return (s.includes(',')||s.includes('"')) ? `"${s.replace(/"/g,'""')}"` : s;
+  }));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([[hdrs,...body].map(r=>r.join(',')).join('\n')],{type:'text/csv'}));
+  a.download = 'Job_Tracker_Export.csv';
+  a.click();
+}
+
+// ─── INIT ────────────────────────────────────────────────────────────────────
+load();
+render();
+</script>
+</body>
+</html>
